@@ -23,19 +23,35 @@ This repository is a Cloudflare Worker with static assets and a D1-backed Messag
    npx wrangler d1 create hku-message-board
    ```
 
-3. Copy the `database_id` returned by Wrangler into `wrangler.jsonc`, replacing the all-zero placeholder. Keep `database_name` as `hku-message-board`, or update both the configuration and commands if you choose another name.
+3. Set the database name and ID returned by Wrangler as environment variables. Use the values for your own Cloudflare account. The example name below is the one created in step 2; replace the example ID with the real ID.
 
-4. Apply the schema to your remote database:
+   macOS and Linux:
+
+   ```sh
+   export D1_DATABASE_NAME=hku-message-board
+   export D1_DATABASE_ID=your-database-id
+   ```
+
+   Windows PowerShell:
+
+   ```powershell
+   $env:D1_DATABASE_NAME = "hku-message-board"
+   $env:D1_DATABASE_ID = "your-database-id"
+   ```
+
+4. Apply the schema to that remote database:
 
    ```sh
    npm run d1:migrate:remote
    ```
 
-Each student must create and use a D1 database in their own Cloudflare account. Do not reuse another person's database ID. The migration creates one row per hashed browser-session cookie, with a database primary key that prevents that session from creating a second row.
+Each student must create and use a D1 database in their own Cloudflare account. Do not reuse another person's database ID. The deployment command reads these variables and generates a temporary Wrangler configuration, binding the database as `CONFESSIONS_DB`; the application reads the binding, not the ID. The migration creates one row per hashed browser-session cookie, with a database primary key that prevents that session from creating a second row. The zero ID in `wrangler.jsonc` is for local development only; do not deploy using `npx wrangler deploy` directly.
 
 ### Connect the fork to Workers Builds
 
-In the Cloudflare dashboard, go to **Workers & Pages → Create application → GitHub**, authorize the Cloudflare Workers & Pages GitHub App, and select your fork. For the current Message Board demo, fork with **Copy the main branch only** unchecked and set the production branch to `dev/message-board`. Use `main` only once it contains the Message Board files (`wrangler.jsonc` and `pages/message-board.html`). Set the build command to `npm run build` and the deploy command to `npm run deploy`. The Worker name must match `name` in `wrangler.jsonc`, which defaults to `hku-entrepreneur-demo`. Rename it if that name is already used in your Cloudflare account. Turn off preview builds if you want only builds from the selected production branch to run.
+In the Cloudflare dashboard, go to **Workers & Pages → Create application → GitHub**, authorize the Cloudflare Workers & Pages GitHub App, and select your fork. Use `main` as the production branch, `npm run build` as the build command, and `npm run deploy` as the deploy command. In **Settings → Builds → Production → Variables and secrets**, add `D1_DATABASE_NAME` and `D1_DATABASE_ID` with the same database values used for the migration. These are build variables, not runtime variables. The Worker name must match `name` in `wrangler.jsonc`, which defaults to `hku-entrepreneur-demo`. Rename it if that name is already used in your Cloudflare account.
+
+For Preview builds, create a separate D1 database and apply the migration to it with its name and ID in your shell. Enable Preview builds and set `D1_DATABASE_NAME` and `D1_DATABASE_ID` under **Settings → Builds → Previews Base → Variables and secrets** to the test database values. Set the Preview command to `npm run preview`. All previews using the same test database share its data; using a different database isolates them. Preview logs and traces are configured in `wrangler.jsonc`.
 
 After the first deployment, pushes to the selected production branch deploy your Worker. Cloudflare manages the deployment authorization for Workers Builds; no Cloudflare API token is stored in this repository. For local development, run:
 
