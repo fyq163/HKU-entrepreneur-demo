@@ -11,8 +11,8 @@
   "d1_databases": [
     {
       "binding": "CONFESSIONS_DB",
-      "database_name": "hku-message-board",
-      "database_id": "00000000000000000000000000000000",
+      "database_name": "worker-d1-db",
+      "database_id": "68b2fa0d-bdfc-48fe-b3a4-ab3089941d17",
       "migrations_dir": "migrations"
     }
   ]
