@@ -1,7 +1,8 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { experimental_readRawConfig } from "wrangler";
 
 const command = process.argv[2];
 const args = process.argv.slice(3);
@@ -13,7 +14,7 @@ if (!databaseId || !databaseName) {
   throw new Error("D1_DATABASE_ID and D1_DATABASE_NAME are required.");
 }
 
-const config = JSON.parse(await readFile("wrangler.jsonc", "utf8"));
+const { rawConfig: config } = experimental_readRawConfig({ config: "wrangler.jsonc" });
 const binding = {
   ...(config.d1_databases?.[0] || {}),
   binding: "CONFESSIONS_DB",

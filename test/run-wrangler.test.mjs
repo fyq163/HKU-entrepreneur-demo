@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { access, chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
 
 test("deployment commands require account-specific D1 settings", () => {
@@ -18,9 +18,19 @@ test("deployment commands require account-specific D1 settings", () => {
 
 test("deployment commands generate and clean a portable D1 config", async () => {
   const directory = await mkdtemp(join(tmpdir(), "hku-wrangler-test-"));
+  const script = resolve("scripts/run-wrangler.mjs");
   const fakeNpx = join(directory, "npx");
   const capture = join(directory, "capture.json");
   const configPathCapture = join(directory, "config-path");
+  await writeFile(join(directory, "wrangler.jsonc"), `{
+    // Cloudflare's dashboard produces JSONC, including comments.
+    "name": "example",
+    "main": "./src/index.js",
+    "assets": { "directory": "./dist", },
+    "vars": { "URL": "https://example.com/a//b" },
+    /* The D1 database comes from the build environment. */
+    "d1_databases": [{ "binding": "CONFESSIONS_DB", }],
+  }`);
   await writeFile(fakeNpx, `#!/usr/bin/env node
 const fs = require("node:fs");
 const configPath = process.argv[process.argv.indexOf("--config") + 1];
@@ -29,8 +39,8 @@ fs.writeFileSync(process.env.CONFIG_PATH_CAPTURE, configPath);
 `);
   await chmod(fakeNpx, 0o755);
 
-  const result = spawnSync(process.execPath, ["scripts/run-wrangler.mjs", "preview"], {
-    cwd: process.cwd(),
+  const result = spawnSync(process.execPath, [script, "preview"], {
+    cwd: directory,
     encoding: "utf8",
     env: {
       ...process.env,
@@ -50,6 +60,7 @@ fs.writeFileSync(process.env.CONFIG_PATH_CAPTURE, configPath);
   assert.deepEqual(config.previews.d1_databases, config.d1_databases);
   assert.equal(config.assets.directory, "./dist");
   assert.equal(config.main, "./src/index.js");
+  assert.equal(config.vars.URL, "https://example.com/a//b");
   const generatedPath = await readFile(configPathCapture, "utf8");
   await assert.rejects(access(generatedPath));
 });
