@@ -16,42 +16,33 @@ This repository is a Cloudflare Worker with static assets and a D1-backed Messag
    npm ci
    ```
 
-2. Sign in to your own Cloudflare account and create a D1 database:
+2. Create a D1 database in your Cloudflare account. Create a Worker named `hku-entrepreneur-demo` in the dashboard if it does not already exist. In the Worker's **Settings → Bindings**, add the D1 database and name the binding `CONFESSIONS_DB` or `D1_DATABASE`.
 
-   ```sh
-   npx wrangler login
-   npx wrangler d1 create hku-message-board
-   ```
-
-3. Set the database name and ID returned by Wrangler as environment variables. Use the values for your own Cloudflare account. The example name below is the one created in step 2; replace the example ID with the real ID.
+3. Sign in to the same Cloudflare account from your terminal, then apply the schema to the bound database. Clear any old `D1_DATABASE_ID` from the terminal first: when set, the migration command uses that ID instead of discovering the dashboard binding.
 
    macOS and Linux:
 
    ```sh
-   export D1_DATABASE_NAME=hku-message-board
-   export D1_DATABASE_ID=your-database-id
+   unset D1_DATABASE_ID
+   npx wrangler login
+   npm run d1:migrate:remote
    ```
 
    Windows PowerShell:
 
    ```powershell
-   $env:D1_DATABASE_NAME = "hku-message-board"
-   $env:D1_DATABASE_ID = "your-database-id"
-   ```
-
-4. Apply the schema to that remote database:
-
-   ```sh
+   Remove-Item Env:D1_DATABASE_ID -ErrorAction SilentlyContinue
+   npx wrangler login
    npm run d1:migrate:remote
    ```
 
-Each student must create and use a D1 database in their own Cloudflare account. Do not reuse another person's database ID. The deployment command reads these variables and generates a temporary Wrangler configuration, binding the database as `CONFESSIONS_DB`; the application reads the binding, not the ID. The migration creates one row per hashed browser-session cookie, with a database primary key that prevents that session from creating a second row. The zero ID in `wrangler.jsonc` is for local development only; do not deploy using `npx wrangler deploy` directly.
+The deployment and remote migration commands use Wrangler's authentication to discover the Worker's existing D1 binding. They generate a temporary configuration with the selected database ID and expose the database to the application as `CONFESSIONS_DB`. No database name or ID needs to be copied into the repository or set as a production build variable. Each student must use a database in their own account. The migration creates one row per hashed browser-session cookie, with a database primary key that prevents that session from creating a second row. The zero ID in `wrangler.jsonc` is for local development only; do not deploy using `npx wrangler deploy` directly.
 
 ### Connect the fork to Workers Builds
 
-In the Cloudflare dashboard, go to **Workers & Pages → Create application → GitHub**, authorize the Cloudflare Workers & Pages GitHub App, and select your fork. Use `main` as the production branch, `npm run build` as the build command, and `npm run deploy` as the deploy command. In **Settings → Builds → Production → Variables and secrets**, add `D1_DATABASE_NAME` and `D1_DATABASE_ID` with the same database values used for the migration. These are build variables, not runtime variables. The Worker name must match `name` in `wrangler.jsonc`, which defaults to `hku-entrepreneur-demo`. Rename it if that name is already used in your Cloudflare account.
+In the existing Worker's **Settings → Builds**, connect your GitHub fork and authorize the Cloudflare Workers & Pages GitHub App. Use `main` as the production branch, `npm run build` as the build command, and `npm run deploy` as the deploy command. Wrangler needs permission to read the existing Worker and its bindings. The Worker name must match `name` in `wrangler.jsonc`, which defaults to `hku-entrepreneur-demo`. Rename it if that name is already used in your Cloudflare account. If the first build runs before the D1 binding is added, add the binding and retry the build.
 
-For Preview builds, create a separate D1 database and apply the migration to it with its name and ID in your shell. Enable Preview builds and set `D1_DATABASE_NAME` and `D1_DATABASE_ID` under **Settings → Builds → Previews Base → Variables and secrets** to the test database values. Set the Preview command to `npm run preview`. All previews using the same test database share its data; using a different database isolates them. Preview logs and traces are configured in `wrangler.jsonc`.
+For Preview builds, use a separate migrated D1 database and set its `D1_DATABASE_ID` under **Settings → Builds → Previews Base → Variables and secrets**. Set the Preview command to `npm run preview`. Preview deployment requires this explicit ID and never discovers the production database automatically. All previews using the same test database share its data; using a different database isolates them. Preview logs and traces are configured in `wrangler.jsonc`.
 
 After the first deployment, pushes to the selected production branch deploy your Worker. Cloudflare manages the deployment authorization for Workers Builds; no Cloudflare API token is stored in this repository. For local development, run:
 
