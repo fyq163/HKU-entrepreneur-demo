@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-worker-site.mjs",
-    "deploy": "node scripts/run-wrangler.mjs deploy",
+    "deploy": "npx wrangler deploy",
     "preview": "node scripts/run-wrangler.mjs preview",
     "dev": "wrangler dev",
     "test": "node --test",
